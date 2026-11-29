@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
 import { EntrySheet, MonthSheet, inr } from './Sheets.jsx';
+import MonthsTab from './MonthsTab.jsx';
 
 const MF = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const chip = (n) => n.split(' ')[0].slice(0, 3);
@@ -22,6 +23,7 @@ export default function App() {
   const [msheet, setMsheet] = useState(null); // { month? }
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
 
   const loadMonths = useCallback(async (select) => {
     const m = await api.months();
@@ -46,7 +48,12 @@ export default function App() {
   const money = entries.filter((e) => e.type === 'in');
   const spending = entries.filter((e) => e.type === 'out').sort((a, b) => b.amount - a.amount);
   const received = sum(money), spent = sum(spending), rem = received - spent;
-  const hm = Math.max(1, ...months.map((m) => Math.max(m.received, m.spent)));
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? spending.filter((e) => e.name.toLowerCase().includes(needle)) : spending;
+  const top = spending[0]?.amount || 1;
+  const at = months.findIndex((m) => m._id === cur);
+  const prev = at > 0 ? months[at - 1] : null;
+  const diff = prev ? spent - prev.spent : 0;
 
   const saveEntry = (data) => run(async () => {
     if (sheet.entry) await api.editEntry(sheet.entry._id, { name: data.name, amount: data.amount });
@@ -58,6 +65,7 @@ export default function App() {
     <li className="rl" key={e._id}>
       <button className="r" onClick={() => setSheet({ entry: e })}>
         <span>{e.name}</span><em>{inr(e.amount)}</em>
+        {e.type === 'out' && <i className="share" style={{ '--p': e.amount / top }} />}
       </button>
     </li>
   );
@@ -71,7 +79,7 @@ export default function App() {
         {err && <div className="note bad" role="alert">{err}</div>}
         <div className="chips" role="group" aria-label="Month">
           {months.map((m) => (
-            <button key={m._id} className="chip" aria-pressed={m._id === cur} onClick={() => setCur(m._id)}>{chip(m.name)}</button>
+            <button key={m._id} className="chip" aria-pressed={m._id === cur} onClick={() => { setCur(m._id); setQ(''); }}>{chip(m.name)}</button>
           ))}
           <button className="chip" onClick={() => setMsheet({})}>+ Month</button>
         </div>
@@ -91,39 +99,24 @@ export default function App() {
                 <div><small>Spent</small><b>{inr(spent)}</b></div>
               </div>
               <div className="bar"><i style={{ width: (received ? Math.min(100, (spent / received) * 100) : spent ? 100 : 0) + '%' }} /></div>
+              {prev && (
+                <div className={'delta ' + (diff <= 0 ? 'ok' : 'bad')}>
+                  {diff === 0 ? `Same spending as ${chip(prev.name)}` : `${inr(Math.abs(diff))} ${diff < 0 ? 'less' : 'more'} spent than ${chip(prev.name)}`}
+                </div>
+              )}
             </div>
 
             <h2>Money in <span><b>{inr(received)}</b><button className="ad" onClick={() => setSheet({ type: 'in' })}>+ Add</button></span></h2>
             <ul>{money.length ? money.map(row) : <li className="empty">Nothing here yet. Tap + Add.</li>}</ul>
 
-            <h2>All spending <span><b>{inr(spent)}</b><button className="ad" onClick={() => setSheet({ type: 'out' })}>+ Add</button></span></h2>
-            <ul>{spending.length ? spending.map(row) : <li className="empty">Nothing here yet. Tap + Add.</li>}</ul>
+            <h2>All spending <span><b>{inr(needle ? sum(shown) : spent)}</b><button className="ad" onClick={() => setSheet({ type: 'out' })}>+ Add</button></span></h2>
+            <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search spending (e.g. petrol)" aria-label="Search spending" />
+            <ul>{shown.length ? shown.map(row) : <li className="empty">{needle ? 'No match.' : 'Nothing here yet. Tap + Add.'}</li>}</ul>
           </section>
         ) : null}
 
         {tab === 'trend' && (
-          <section className="trend">
-            <b>Received vs spent</b>
-            <div className="cols">
-              {months.map((m) => {
-                const d = m.received - m.spent;
-                return (
-                  <div className="col" key={m._id}>
-                    <small className={d >= 0 ? 'ok' : 'bad'}>{d >= 0 ? '+' : '−'}{Math.round(Math.abs(d))}</small>
-                    <div className="pb">
-                      <i style={{ height: (m.received / hm) * 150, background: 'var(--in)' }} />
-                      <i style={{ height: (m.spent / hm) * 150, background: 'var(--out)' }} />
-                    </div>
-                    <small>{chip(m.name)}</small>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="legend">
-              <span><i className="dot" style={{ background: 'var(--in)' }} />Received</span>
-              <span><i className="dot" style={{ background: 'var(--out)' }} />Spent</span>
-            </div>
-          </section>
+          <MonthsTab months={months} onOpen={(id) => { setCur(id); setQ(''); setTab('home'); window.scrollTo(0, 0); }} />
         )}
       </div>
 

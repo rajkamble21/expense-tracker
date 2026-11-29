@@ -66,6 +66,36 @@ r.patch('/entries/:id', wrap(async (req, res) => {
   res.json(entry);
 }));
 
+// Spending on one item per month. q = comma-separated name fragments, e.g. "petrol, पेट्रोल"
+r.get('/item-trend', wrap(async (req, res) => {
+  const terms = String(req.query.q || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 5);
+  if (!terms.length) return res.json([]);
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp(terms.map(esc).join('|'), 'i');
+  const sums = await Entry.aggregate([
+    { $match: { type: 'out', name: { $regex: rx } } },
+    { $group: { _id: '$month', total: { $sum: '$amount' }, count: { $sum: 1 } } },
+  ]);
+  const months = await Month.find().sort({ order: 1, createdAt: 1 }).lean();
+  res.json(months.map((m) => {
+    const s = sums.find((x) => String(x._id) === String(m._id));
+    return { _id: m._id, name: m.name, total: s ? money(s.total) : 0, count: s ? s.count : 0 };
+  }));
+}));
+
+// Most-used names (with their latest amount) for one-tap entry
+r.get('/suggestions', wrap(async (req, res) => {
+  const type = req.query.type === 'in' ? 'in' : 'out';
+  const rows = await Entry.aggregate([
+    { $match: { type } },
+    { $sort: { createdAt: 1, _id: 1 } },
+    { $group: { _id: '$name', count: { $sum: 1 }, last: { $last: '$amount' } } },
+    { $sort: { count: -1, _id: 1 } },
+    { $limit: 8 },
+  ]);
+  res.json(rows.map((x) => ({ name: x._id, last: x.last })));
+}));
+
 r.delete('/entries/:id', wrap(async (req, res) => {
   await Entry.findByIdAndDelete(req.params.id);
   res.status(204).end();

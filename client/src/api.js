@@ -17,4 +17,6 @@ export const api = {
   addEntry: (monthId, e) => call(`/months/${monthId}/entries`, 'POST', e),
   editEntry: (id, e) => call(`/entries/${id}`, 'PATCH', e),
   deleteEntry: (id) => call(`/entries/${id}`, 'DELETE'),
+  suggestions: (type) => call('/suggestions?type=' + type),
+  itemTrend: (q) => call('/item-trend?q=' + encodeURIComponent(q)),
 };
