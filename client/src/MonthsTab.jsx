@@ -19,7 +19,7 @@ export default function MonthsTab({ months, onOpen }) {
   const hm = Math.max(1, avg, ...months.map((m) => Math.max(m.received, m.spent)));
 
   return (
-    <>
+    <section>
       <div className="stats">
         <div className="tile"><small>Received</small><b className="ok">{inr(R)}</b></div>
         <div className="tile"><small>Spent</small><b>{inr(S)}</b></div>
@@ -66,6 +66,6 @@ export default function MonthsTab({ months, onOpen }) {
       </div>
 
       <ItemTrend />
-    </>
+    </section>
   );
 }

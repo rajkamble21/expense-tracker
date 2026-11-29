@@ -121,3 +121,32 @@ button.col:focus-visible{outline:3px solid var(--cat);outline-offset:2px}
 .iv small{color:var(--mute);font-weight:400}
 .isum{margin:12px 0 4px;color:var(--mute);font-size:15px}
 .isum b{color:var(--ink)}
+
+.splash{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;transition:opacity .45s ease,visibility .45s}
+.splash.out{opacity:0;visibility:hidden}
+.coinbox{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:30px}
+.coinwrap{animation:hop 1.2s ease-in-out infinite}
+.coin{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font:800 40px Mukta;color:#14213D;background:radial-gradient(circle at 32% 28%,#FFE3A3,var(--cat) 58%,#C9831F);box-shadow:inset 0 0 0 5px rgba(255,255,255,.28),0 10px 24px rgba(0,0,0,.2);animation:spin .6s linear infinite}
+.shadow{width:60px;height:9px;border-radius:50%;background:rgba(0,0,0,.2);filter:blur(3px);animation:sh 1.2s ease-in-out infinite}
+.stitle{font-size:24px;font-weight:800;letter-spacing:.02em;margin-top:10px;animation:rise .7s .1s both}
+.dots{display:flex;gap:7px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--ink);opacity:.2;animation:dot 1.1s ease-in-out infinite}
+.dots i:nth-child(2){animation-delay:.18s}
+.dots i:nth-child(3){animation-delay:.36s}
+.shint{min-height:40px;max-width:260px;text-align:center;color:var(--mute);font-size:14px;opacity:0;transition:opacity .6s}
+.shint.show{opacity:1}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-30px)}}
+@keyframes spin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.06)}}
+@keyframes sh{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(.55);opacity:.4}}
+@keyframes dot{0%,100%{opacity:.2;transform:translateY(0)}40%{opacity:1;transform:translateY(-6px)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+#app:not(.go) section>*{opacity:0}
+#app.go section>*{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+#app.go section>*:nth-child(2){animation-delay:0.07s}
+#app.go section>*:nth-child(3){animation-delay:0.14s}
+#app.go section>*:nth-child(4){animation-delay:0.21s}
+#app.go section>*:nth-child(5){animation-delay:0.28s}
+#app.go section>*:nth-child(6){animation-delay:0.35s}
+#app.go section>*:nth-child(7){animation-delay:0.42s}
+#app.go section>*:nth-child(8){animation-delay:0.49s}
+@media (prefers-reduced-motion:reduce){.coinwrap,.coin,.shadow,.dots i,.stitle{animation:none}#app section>*{animation:none!important;opacity:1!important}.splash{transition:none}}

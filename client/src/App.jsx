@@ -1,11 +1,32 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { EntrySheet, MonthSheet, inr } from './Sheets.jsx';
 import MonthsTab from './MonthsTab.jsx';
+import Splash from './Splash.jsx';
 
 const MF = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 const chip = (n) => n.split(' ')[0].slice(0, 3);
 const sum = (l) => l.reduce((s, x) => s + x.amount, 0);
+
+// Animates a number from its previous value to the new one
+function useCountUp(target, ms = 700) {
+  const [v, setV] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setV(target); from.current = target; return; }
+    const start = from.current, t0 = performance.now();
+    let raf;
+    const tick = (t) => {
+      const p = Math.min(1, (t - t0) / ms), val = start + (target - start) * (1 - Math.pow(1 - p, 3));
+      from.current = val;
+      setV(p < 1 ? Math.round(val) : target);
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target, ms]);
+  return v;
+}
 
 function nextName(last) {
   if (!last) return '';
@@ -24,6 +45,8 @@ export default function App() {
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
+  const [minWait, setMinWait] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setMinWait(false), 1100); return () => clearTimeout(t); }, []);
 
   const loadMonths = useCallback(async (select) => {
     const m = await api.months();
@@ -54,6 +77,8 @@ export default function App() {
   const at = months.findIndex((m) => m._id === cur);
   const prev = at > 0 ? months[at - 1] : null;
   const diff = prev ? spent - prev.spent : 0;
+  const shownRem = useCountUp(Math.abs(rem));
+  const ready = !loading && !minWait;
 
   const saveEntry = (data) => run(async () => {
     if (sheet.entry) await api.editEntry(sheet.entry._id, { name: data.name, amount: data.amount });
@@ -70,11 +95,9 @@ export default function App() {
     </li>
   );
 
-  if (loading) return <div id="app"><p className="note">Loading…</p></div>;
-
   return (
     <>
-      <div id="app">
+      <div id="app" className={ready ? 'go' : ''}>
         <h1>घर खर्च</h1>
         {err && <div className="note bad" role="alert">{err}</div>}
         <div className="chips" role="group" aria-label="Month">
@@ -93,7 +116,7 @@ export default function App() {
                 <small>{rem >= 0 ? 'Left in ' : 'Overspent in '}{month.name}</small>
                 <button className="ad" onClick={() => setMsheet({ month })}>Edit month</button>
               </div>
-              <div className={'big ' + (rem >= 0 ? 'ok' : 'bad')}>{inr(Math.abs(rem))}</div>
+              <div className={'big ' + (rem >= 0 ? 'ok' : 'bad')}>{inr(shownRem)}</div>
               <div className="pair">
                 <div><small>Money received</small><b className="ok">{inr(received)}</b></div>
                 <div><small>Spent</small><b>{inr(spent)}</b></div>
@@ -144,6 +167,7 @@ export default function App() {
           onDelete={() => run(async () => { await api.deleteMonth(msheet.month._id); setMsheet(null); setCur(null); })}
         />
       )}
+      <Splash done={ready} />
     </>
   );
 }
