@@ -48,10 +48,10 @@ nav div{display:flex;width:100%;max-width:480px;align-items:center;justify-conte
 nav button{flex:1;background:none;border:0;color:var(--mute);font:600 14px Mukta;height:100%;cursor:pointer}
 nav button[aria-current=page]{color:var(--ink);box-shadow:inset 0 3px 0 var(--cat)}
 nav .fab{flex:none;width:56px;height:56px;border-radius:50%;background:var(--cat);color:#14213D;font:800 30px Mukta;margin:0 8px;transform:translateY(-14px);box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.sheet{position:fixed;inset:0;background:rgba(10,15,30,.5);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{position:fixed;inset:0;background:rgba(10,15,30,.5);display:none;align-items:flex-start;justify-content:center;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px;overflow-y:auto}
 .sheet.open{display:flex}
-.panel{background:var(--card);width:100%;max-width:480px;border-radius:24px 24px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));animation:up .25s}
-@keyframes up{from{transform:translateY(40px);opacity:0}}
+.panel{background:var(--card);width:100%;max-width:480px;border-radius:20px;padding:20px;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:down .25s}
+@keyframes down{from{transform:translateY(-30px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}.bar i{transition:none}}
 .seg{display:flex;gap:8px;margin:12px 0 0}
 .seg button{flex:1;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px Mukta;cursor:pointer}
