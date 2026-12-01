@@ -150,3 +150,7 @@ button.col:focus-visible{outline:3px solid var(--cat);outline-offset:2px}
 #app.go section>*:nth-child(7){animation-delay:0.42s}
 #app.go section>*:nth-child(8){animation-delay:0.49s}
 @media (prefers-reduced-motion:reduce){.coinwrap,.coin,.shadow,.dots i,.stitle{animation:none}#app section>*{animation:none!important;opacity:1!important}.splash{transition:none}}
+.top{display:flex;justify-content:space-between;align-items:center}
+.vo{color:var(--mute);font-size:13px;margin-right:6px}
+.r.ro{cursor:default}
+.save:disabled{opacity:.5;cursor:default}

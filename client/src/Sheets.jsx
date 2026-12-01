@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { api } from './api';
 
 export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const round = (n) => Math.round(n * 100) / 100;
@@ -21,6 +22,13 @@ export function EntrySheet({ entry, defaultType = 'out', monthName, onClose, onS
   const [sign, setSign] = useState(1);
   const [armed, setArmed] = useState(false);
   const [msg, setMsg] = useState('');
+  const [sug, setSug] = useState([]);
+  const amtRef = useRef(null);
+  useEffect(() => { if (!edit) api.suggestions(type).then(setSug).catch(() => {}); }, [type, edit]);
+  const pick = (s) => {
+    setName(s.name); setAmount(s.last);
+    setTimeout(() => { amtRef.current?.focus(); amtRef.current?.select(); }, 0);
+  };
 
   const base = parseFloat(amount) || 0;
   const d = parseFloat(adj) || 0;
@@ -41,10 +49,15 @@ export function EntrySheet({ entry, defaultType = 'out', monthName, onClose, onS
           <button type="button" aria-pressed={type === 'in'} onClick={() => setType('in')}>Money in</button>
         </div>
       )}
+      {!edit && sug.length > 0 && (
+        <div className="sug">
+          {sug.map((s) => <button type="button" className="chip s" key={s.name} onClick={() => pick(s)}>{s.name}</button>)}
+        </div>
+      )}
       <label htmlFor="fName">Name</label>
       <input id="fName" autoFocus={!edit} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. chapati, papa, rent" />
       <label htmlFor="fAmt">Amount (₹)</label>
-      <input id="fAmt" type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
+      <input id="fAmt" ref={amtRef} type="number" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" />
       {edit && (
         <>
           <label htmlFor="fAdj">Add or subtract from this amount</label>
@@ -86,6 +99,41 @@ export function MonthSheet({ month, defaultName, canDelete, onClose, onSave, onD
           {armed ? 'Tap again to delete this month and all its entries' : 'Delete month'}
         </button>
       )}
+    </Backdrop>
+  );
+}
+
+// Owner login. The session is saved in a secure cookie, so you stay logged in on this device.
+export function LoginSheet({ onClose, onDone }) {
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [show, setShow] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setMsg('');
+    try { const r = await api.login(email.trim(), pw); onDone(r.email); }
+    catch (x) { setMsg(x.message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <Backdrop onClose={onClose}>
+      <form onSubmit={submit}>
+        <b style={{ fontSize: 18 }}>Log in</b>
+        <div className="note">Only the owner can add, edit or delete. You will stay logged in on this device.</div>
+        <label htmlFor="lEmail">Email</label>
+        <input id="lEmail" type="email" autoComplete="username" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+        <label htmlFor="lPw">Password</label>
+        <div className="adj">
+          <input id="lPw" type={show ? 'text' : 'password'} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          <button type="button" className="chip s" onClick={() => setShow(!show)}>{show ? 'Hide' : 'Show'}</button>
+        </div>
+        {msg && <div className="note bad" role="alert">{msg}</div>}
+        <button type="submit" className="save" disabled={busy || !email || !pw}>{busy ? 'Logging in…' : 'Log in'}</button>
+      </form>
     </Backdrop>
   );
 }

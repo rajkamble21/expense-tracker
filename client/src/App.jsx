@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { EntrySheet, MonthSheet, inr } from './Sheets.jsx';
+import { EntrySheet, MonthSheet, LoginSheet, inr } from './Sheets.jsx';
 import MonthsTab from './MonthsTab.jsx';
 import Splash from './Splash.jsx';
 
@@ -42,6 +42,8 @@ export default function App() {
   const [tab, setTab] = useState('home');
   const [sheet, setSheet] = useState(null);   // { entry?, type? }
   const [msheet, setMsheet] = useState(null); // { month? }
+  const [user, setUser] = useState(null);     // logged-in owner email, or null = view only
+  const [login, setLogin] = useState(false);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState('');
@@ -55,7 +57,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    loadMonths().catch((e) => setErr(e.message)).finally(() => setLoading(false));
+    Promise.all([loadMonths(), api.me().then((r) => setUser(r.email || null))])
+      .catch((e) => setErr(e.message))
+      .finally(() => setLoading(false));
   }, [loadMonths]);
 
   useEffect(() => {
@@ -64,7 +68,16 @@ export default function App() {
   }, [cur, months]);
 
   const run = async (fn, select) => {
-    try { setErr(''); await fn(); await loadMonths(select); } catch (e) { setErr(e.message); }
+    try { setErr(''); await fn(); await loadMonths(select); }
+    catch (e) {
+      if (e.status === 401) { setUser(null); setSheet(null); setMsheet(null); setLogin(true); } // session ended
+      setErr(e.message);
+    }
+  };
+
+  const logout = async () => {
+    try { await api.logout(); } catch { /* ignore */ }
+    setUser(null); setSheet(null); setMsheet(null);
   };
 
   const month = months.find((m) => m._id === cur);
@@ -79,6 +92,7 @@ export default function App() {
   const diff = prev ? spent - prev.spent : 0;
   const shownRem = useCountUp(Math.abs(rem));
   const ready = !loading && !minWait;
+  const empty = user ? 'Nothing here yet. Tap + Add.' : 'Nothing here yet.';
 
   const saveEntry = (data) => run(async () => {
     if (sheet.entry) await api.editEntry(sheet.entry._id, { name: data.name, amount: data.amount });
@@ -86,35 +100,49 @@ export default function App() {
     setSheet(null);
   });
 
-  const row = (e) => (
-    <li className="rl" key={e._id}>
-      <button className="r" onClick={() => setSheet({ entry: e })}>
-        <span>{e.name}</span><em>{inr(e.amount)}</em>
-        {e.type === 'out' && <i className="share" style={{ '--p': e.amount / top }} />}
-      </button>
-    </li>
-  );
+  // Logged-in owner: rows are buttons that open the edit sheet. Visitors: plain rows.
+  const row = (e) => {
+    const Tag = user ? 'button' : 'div';
+    return (
+      <li className="rl" key={e._id}>
+        <Tag className={'r' + (user ? '' : ' ro')} {...(user ? { onClick: () => setSheet({ entry: e }) } : {})}>
+          <span>{e.name}</span><em>{inr(e.amount)}</em>
+          {e.type === 'out' && <i className="share" style={{ '--p': e.amount / top }} />}
+        </Tag>
+      </li>
+    );
+  };
 
   return (
     <>
       <div id="app" className={ready ? 'go' : ''}>
-        <h1>घर खर्च</h1>
+        <div className="top">
+          <h1>घर खर्च</h1>
+          {user ? (
+            <button className="ad" onClick={logout}>Log out</button>
+          ) : (
+            <span><small className="vo">View only</small><button className="ad" onClick={() => setLogin(true)}>Log in</button></span>
+          )}
+        </div>
         {err && <div className="note bad" role="alert">{err}</div>}
         <div className="chips" role="group" aria-label="Month">
           {months.map((m) => (
             <button key={m._id} className="chip" aria-pressed={m._id === cur} onClick={() => { setCur(m._id); setQ(''); }}>{chip(m.name)}</button>
           ))}
-          <button className="chip" onClick={() => setMsheet({})}>+ Month</button>
+          {user && <button className="chip" onClick={() => setMsheet({})}>+ Month</button>}
         </div>
 
         {!month ? (
-          <div className="hero"><b>No months yet</b><p className="note">Tap “+ Month” to add your first month.</p></div>
+          <div className="hero">
+            <b>No months yet</b>
+            <p className="note">{user ? 'Tap “+ Month” to add your first month.' : 'Nothing has been added yet.'}</p>
+          </div>
         ) : tab === 'home' ? (
           <section>
             <div className="hero">
               <div className="hh">
                 <small>{rem >= 0 ? 'Left in ' : 'Overspent in '}{month.name}</small>
-                <button className="ad" onClick={() => setMsheet({ month })}>Edit month</button>
+                {user && <button className="ad" onClick={() => setMsheet({ month })}>Edit month</button>}
               </div>
               <div className={'big ' + (rem >= 0 ? 'ok' : 'bad')}>{inr(shownRem)}</div>
               <div className="pair">
@@ -129,12 +157,12 @@ export default function App() {
               )}
             </div>
 
-            <h2>Money in <span><b>{inr(received)}</b><button className="ad" onClick={() => setSheet({ type: 'in' })}>+ Add</button></span></h2>
-            <ul>{money.length ? money.map(row) : <li className="empty">Nothing here yet. Tap + Add.</li>}</ul>
+            <h2>Money in <span><b>{inr(received)}</b>{user && <button className="ad" onClick={() => setSheet({ type: 'in' })}>+ Add</button>}</span></h2>
+            <ul>{money.length ? money.map(row) : <li className="empty">{empty}</li>}</ul>
 
-            <h2>All spending <span><b>{inr(needle ? sum(shown) : spent)}</b><button className="ad" onClick={() => setSheet({ type: 'out' })}>+ Add</button></span></h2>
+            <h2>All spending <span><b>{inr(needle ? sum(shown) : spent)}</b>{user && <button className="ad" onClick={() => setSheet({ type: 'out' })}>+ Add</button>}</span></h2>
             <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search spending (e.g. petrol)" aria-label="Search spending" />
-            <ul>{shown.length ? shown.map(row) : <li className="empty">{needle ? 'No match.' : 'Nothing here yet. Tap + Add.'}</li>}</ul>
+            <ul>{shown.length ? shown.map(row) : <li className="empty">{needle ? 'No match.' : empty}</li>}</ul>
           </section>
         ) : null}
 
@@ -145,18 +173,18 @@ export default function App() {
 
       <nav><div>
         <button aria-current={tab === 'home' ? 'page' : undefined} onClick={() => setTab('home')}>Home</button>
-        <button className="fab" aria-label="Add entry" disabled={!month} onClick={() => { setTab('home'); setSheet({ type: 'out' }); }}>+</button>
+        {user && <button className="fab" aria-label="Add entry" disabled={!month} onClick={() => { setTab('home'); setSheet({ type: 'out' }); }}>+</button>}
         <button aria-current={tab === 'trend' ? 'page' : undefined} onClick={() => setTab('trend')}>Months</button>
       </div></nav>
 
-      {sheet && (
+      {user && sheet && (
         <EntrySheet
           entry={sheet.entry} defaultType={sheet.type} monthName={month?.name}
           onClose={() => setSheet(null)} onSave={saveEntry}
           onDelete={() => run(async () => { await api.deleteEntry(sheet.entry._id); setSheet(null); })}
         />
       )}
-      {msheet && (
+      {user && msheet && (
         <MonthSheet
           month={msheet.month} defaultName={nextName(months.at(-1))} canDelete={months.length > 1}
           onClose={() => setMsheet(null)}
@@ -167,6 +195,7 @@ export default function App() {
           onDelete={() => run(async () => { await api.deleteMonth(msheet.month._id); setMsheet(null); setCur(null); })}
         />
       )}
+      {login && <LoginSheet onClose={() => setLogin(false)} onDone={(email) => { setUser(email); setLogin(false); setErr(''); }} />}
       <Splash done={ready} />
     </>
   );

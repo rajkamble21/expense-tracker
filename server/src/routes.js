@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { Month, Entry } from './models.js';
+import { requireAuth } from './auth.js';
 
 const r = Router();
+
+// Anyone can read. Only the logged-in owner can add, edit or delete.
+r.use((req, res, next) => (req.method === 'GET' ? next() : requireAuth(req, res, next)));
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 const money = (n) => Math.round(Number(n) * 100) / 100;
 const bad = (res, msg) => res.status(400).json({ error: msg });
