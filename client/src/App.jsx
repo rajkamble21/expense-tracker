@@ -126,10 +126,10 @@ export default function App() {
         </div>
         {err && <div className="note bad" role="alert">{err}</div>}
         <div className="chips" role="group" aria-label="Month">
-          {months.map((m) => (
+          {user && <button className="chip" onClick={() => setMsheet({})}>+ Month</button>}
+          {[...months].reverse().map((m) => (
             <button key={m._id} className="chip" aria-pressed={m._id === cur} onClick={() => { setCur(m._id); setQ(''); setTab('home'); window.scrollTo(0, 0); }}>{chip(m.name)}</button>
           ))}
-          {user && <button className="chip" onClick={() => setMsheet({})}>+ Month</button>}
         </div>
 
         {!month ? (
